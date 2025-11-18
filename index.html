@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Startup Idea Validator</title>
+<style>
+  body {font-family: Arial, Helvetica, sans-serif; background:#f2f4f8; margin:0; padding:20px}
+  h1{text-align:center;margin-bottom:18px}
+  .card{max-width:760px;margin:0 auto;background:#fff;padding:20px;border-radius:12px;box-shadow:0 6px 18px rgba(0,0,0,0.06)}
+  .cols{display:flex;gap:18px}
+  .left{flex:1}
+  label{display:block;font-weight:600;margin-top:8px}
+  textarea,input{width:100%;padding:10px;border-radius:8px;border:1px solid #d6dbe0;margin-top:6px}
+  button{margin-top:12px;padding:10px 14px;border-radius:8px;border:none;background:#0066ff;color:#fff;cursor:pointer}
+  button.ghost{background:transparent;color:#0066ff;border:1px solid rgba(0,102,255,0.12)}
+  .result{margin-top:14px;padding:14px;border-radius:10px;background:#ffffff}
+  .score{font-size:28px;font-weight:700;color:#0b63d6}
+  .metrics{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:8px}
+  .metric{background:#f7f9fc;padding:10px;border-radius:8px}
+  .small{color:#6b7280;font-size:13px}
+</style>
+</head>
+<body>
+  <h1>Startup Idea Validator</h1>
+
+  <div class="card">
+    <div class="cols">
+      <div class="left">
+        <label>Idea Name (optional)</label>
+        <input id="ideaName" placeholder="e.g. QuickGrocer - neighbourhood grocery delivery" />
+
+        <label>Describe your startup idea</label>
+        <textarea id="ideaDesc" rows="6" placeholder="Briefly describe what the product/service does, target users, and business model"></textarea>
+
+        <div style="display:flex;gap:10px">
+          <button onclick="autoEvaluate()">Auto Evaluate</button>
+          <button class="ghost" onclick="clearResult()">Clear</button>
+        </div>
+
+        <div class="small" style="margin-top:10px">Tip: Be descriptive — include keywords like 'AI', 'delivery', 'education', 'medical', 'marketplaces', 'B2B', 'subscription' to get better automated estimates.</div>
+      </div>
+      <div style="width:300px">
+        <div class="result" id="resultCard" style="display:none">
+          <h3 id="ideaTitle">Evaluation Result</h3>
+          <div class="score" id="finalScore">--/20</div>
+          <div class="metrics" id="metricsGrid">
+            <div class="metric"><strong>Market Demand</strong><div id="mDemand">-</div></div>
+            <div class="metric"><strong>Competition</strong><div id="mCompetition">-</div></div>
+            <div class="metric"><strong>Complexity</strong><div id="mComplexity">-</div></div>
+            <div class="metric"><strong>Profit Potential</strong><div id="mProfit">-</div></div>
+          </div>
+          <p class="small" id="feedback" style="margin-top:8px"></p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+// Simple keyword-based evaluator. You can extend keywords and weights as needed.
+function autoEvaluate(){
+  const name = (document.getElementById('ideaName').value || '').trim();
+  const textRaw = (document.getElementById('ideaDesc').value || '').trim();
+  const text = textRaw.toLowerCase();
+  if(!text){ alert('Please enter the idea description'); return; }
+
+  // Base values (1..5)
+  let demand = 3, competition = 3, complexity = 3, profit = 3;
+
+  // Keyword buckets - adjust rules here
+  const buckets = [
+    {k:['ai','machine learning','automation','nlp','computer vision'], set:{demand:5,competition:4,complexity:5,profit:5}},
+    {k:['food','delivery','grocery','restaurant'], set:{demand:4,competition:5,complexity:3,profit:4}},
+    {k:['education','learning','tutor','lms','course'], set:{demand:5,competition:3,complexity:3,profit:4}},
+    {k:['health','medical','telemedicine','clinic','diagnosis'], set:{demand:5,competition:3,complexity:4,profit:5}},
+    {k:['ecommerce','marketplace','shopping','store'], set:{demand:4,competition:5,complexity:4,profit:4}},
+    {k:['b2b','enterprise','saas','platform'], set:{demand:4,competition:3,complexity:4,profit:5}},
+    {k:['subscription','saas','membership'], set:{profit:4,competition:3,complexity:3}},
+    {k:['blockchain','crypto','nft'], set:{demand:3,competition:5,complexity:5,profit:4}},
+    {k:['sustain','green','recycling','solar'], set:{demand:4,competition:3,complexity:3,profit:4}}
+  ];
+
+  // Apply bucket rules if keywords match; later matches will blend (take max for demand/profit, min for competition/complexity to be conservative)
+  buckets.forEach(b => {
+    for(const kw of b.k){
+      if(text.includes(kw)){
+        if(b.set.demand) demand = Math.max(demand, b.set.demand);
+        if(b.set.profit) profit = Math.max(profit, b.set.profit);
+        if(typeof b.set.competition !== 'undefined') competition = Math.min(competition, b.set.competition);
+        if(typeof b.set.complexity !== 'undefined') complexity = Math.min(complexity, b.set.complexity);
+      }
+    }
+  });
+
+  // Small heuristics: if idea mentions "marketplace" or "platform" increase competition slightly
+  if(text.includes('marketplace') || text.includes('platform')) competition = Math.min(5, competition + 1);
+
+  // Final score: demand + (6 - competition) + (6 - complexity) + profit -> range 4..20
+  const score = demand + (6 - competition) + (6 - complexity) + profit;
+
+  let feedback = '';
+  if(score >= 16) feedback = 'High potential — strong market demand and profitable model. Recommend building an MVP and validating quickly.';
+  else if(score >= 12) feedback = 'Moderate potential — consider refining target market or reducing complexity.';
+  else feedback = 'Low potential — idea may need reworking or a clearer value proposition.';
+
+  // Populate UI
+  document.getElementById('ideaTitle').innerText = name ? (name + ' — Evaluation') : 'Evaluation Result';
+  document.getElementById('finalScore').innerText = score + '/20';
+  document.getElementById('mDemand').innerText = demand + ' / 5';
+  document.getElementById('mCompetition').innerText = competition + ' / 5 (lower is better)';
+  document.getElementById('mComplexity').innerText = complexity + ' / 5 (lower is easier)';
+  document.getElementById('mProfit').innerText = profit + ' / 5';
+  document.getElementById('feedback').innerText = feedback;
+  document.getElementById('resultCard').style.display = 'block';
+}
+
+function clearResult(){
+  document.getElementById('ideaName').value = '';
+  document.getElementById('ideaDesc').value = '';
+  document.getElementById('resultCard').style.display = 'none';
+}
+</script>
+</body>
+</html>
